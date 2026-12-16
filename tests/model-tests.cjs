@@ -185,5 +185,25 @@ M.PRESETS.forEach(p => ok(!M.validatePoints(p.points), 'preset ' + p.id + ' is v
   ok(M.elasticity(Infinity) === '∞ (undefined)' && M.elasticity(1) === '1.00', 'elasticity formatting');
 }
 
+// 8. Endpoint table for a checked revenue prediction.
+{
+  const lin = M.buildCurve(M.getPreset('linear').points);
+  const byLabel = rows => Object.fromEntries(rows.map(r => [r.label, r]));
+  let t = byLabel(M.endpointRows(M.revenueChange(lin, 40, 60)));
+  ok(M.endpointRows(M.revenueChange(lin, 40, 60)).map(r => r.label).join('|') === 'Quantity (units/week)|Price ($/unit)|Elasticity|TR ($/week)|MR ($/unit)', 'endpoint rows list Q, P, e, TR and MR with units');
+  ok(t['Quantity (units/week)'].start === '40' && t['Quantity (units/week)'].end === '60', 'endpoint quantities 40 → 60');
+  ok(t['Price ($/unit)'].start === '$6.00' && t['Price ($/unit)'].end === '$4.00', 'endpoint prices $6.00 → $4.00');
+  ok(t['Elasticity'].start === '1.50' && t['Elasticity'].end === '0.67', 'elasticity 1.50 → 0.67 across the peak');
+  ok(t['TR ($/week)'].start === '$240.00' && t['TR ($/week)'].end === '$240.00', 'equal TR at 40 and 60');
+  ok(t['MR ($/unit)'].start === '$2.00' && t['MR ($/unit)'].end === '−$2.00', 'MR switches sign from $2.00 to −$2.00');
+  t = byLabel(M.endpointRows(M.revenueChange(lin, 40, 80)));
+  ok(t['Elasticity'].end === '0.25' && t['TR ($/week)'].end === '$160.00' && t['MR ($/unit)'].end === '−$6.00', 'moving 40 → 80 ends at e 0.25, TR $160.00, MR −$6.00');
+  ok(t['MR ($/unit)'].start === '$2.00', 'starting MR is positive although revenue falls');
+  t = byLabel(M.endpointRows(M.revenueChange(M.constantRevenueCurve(), 20, 100)));
+  ok(t['Elasticity'].start === '1.00' && t['Elasticity'].end === '1.00', 'exact reference: e = 1 at both ends');
+  ok(t['MR ($/unit)'].start === '$0.00' && t['MR ($/unit)'].end === '$0.00', 'exact reference: MR = 0 at both ends');
+  ok(t['TR ($/week)'].start === '$200.00' && t['TR ($/week)'].end === '$200.00', 'exact reference: TR = $200.00 at both ends');
+}
+
 console.log(checks.toLocaleString('en-US') + ' checks, ' + failures + ' failures');
 process.exit(failures ? 1 : 0);

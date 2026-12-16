@@ -535,13 +535,28 @@
     box.appendChild(table);
     var note=document.createElement('p');note.className='small';note.textContent='Revenue difference: '+M.money(b.tr-a.tr)+'/week at this quantity.';box.appendChild(note);
   }
+  function renderEndpoints(result) {
+    var box=$('prediction-endpoints');box.replaceChildren();
+    var table=document.createElement('table');table.className='comparison-table';
+    table.createCaption().textContent='Both ends of this move';
+    var head=table.createTHead().insertRow();
+    ['Measure','Start','End'].forEach(function(label){var th=document.createElement('th');th.scope='col';th.textContent=label;head.appendChild(th);});
+    var body=table.createTBody();
+    M.endpointRows(result).forEach(function(row){
+      var tr=body.insertRow(),th=document.createElement('th');th.scope='row';th.textContent=row.label;tr.appendChild(th);
+      tr.insertCell().textContent=row.start;tr.insertCell().textContent=row.end;
+    });
+    box.appendChild(table);
+    var note=document.createElement('p');note.className='small';note.textContent='Compare MR at the two ends. How can MR differ, or change sign, when TR is the same or moves the other way?';box.appendChild(note);
+    box.hidden=false;
+  }
   function renderPrediction() {
     var delta=Number($('prediction-step').value), valid=$('prediction-step').value!=='' && isFinite(delta) && delta!==0 && Math.abs(delta)<=100;
     var target=valid?Math.min(state.curve.q1,Math.max(state.curve.q0,state.selectedQ+delta)):state.selectedQ;
     var key=M.encodePoints(state.points)+'|'+(state.curve.kind||'spline')+'|'+state.selectedQ+'|'+target+'|'+valid;
     if (!challenge || challenge.key!==key) {
       challenge={key:key,from:state.selectedQ,to:target,checked:false};
-      $('prediction-answer').value='';$('prediction-result').hidden=true;$('inspect-prediction').hidden=true;
+      $('prediction-answer').value='';$('prediction-result').hidden=true;$('prediction-endpoints').hidden=true;$('inspect-prediction').hidden=true;
     }
     var usable=valid && Math.abs(target-state.selectedQ)>1e-10;
     $('prediction-question').textContent=usable ? 'Move along this demand curve from Q = '+M.qty(state.selectedQ)+' to Q = '+M.qty(target)+' units/week. What happens to total revenue?' : 'Enter a nonzero quantity change within the drawn range (−100 to 100). At the right endpoint, try a negative change.';
@@ -561,14 +576,16 @@
     $('prediction-answer').addEventListener('change',function(){
       if (challenge) challenge.checked=false;
       $('prediction-result').hidden=true;
+      $('prediction-endpoints').hidden=true;
       $('inspect-prediction').hidden=true;
     });
     $('check-prediction').addEventListener('click',function(){
       var answer=$('prediction-answer').value, box=$('prediction-result');box.hidden=false;
-      if (!answer) {box.textContent='Choose a prediction first.';return;}
+      if (!answer) {box.textContent='Choose a prediction first.';$('prediction-endpoints').hidden=true;return;}
       var result=M.revenueChange(state.curve,challenge.from,challenge.to);
       challenge.checked=true;
       box.textContent=(answer===result.direction?'Your prediction matches. ':'Check the two revenues. ')+'TR changes from '+M.money(result.from.tr)+' to '+M.money(result.to.tr)+' per week: '+M.money(result.delta)+'/week. '+(result.direction==='same'?'Revenue is unchanged.':result.direction==='increase'?'Revenue increases.':'Revenue decreases.')+' Starting MR describes a small local change; this comparison uses the full move between the two quantities.';
+      renderEndpoints(result);
       $('inspect-prediction').hidden=false;
     });
     $('inspect-prediction').addEventListener('click',function(){if(challenge && challenge.checked)pickQuantity(challenge.to);});
