@@ -404,6 +404,13 @@
     return {from:a, to:b, delta:delta, direction:Math.abs(delta)<=tolerance?'same':delta>0?'increase':'decrease'};
   }
 
+  // Formatted start and end values for a checked prediction (see revenueChange).
+  function endpointRows(change) {
+    return [['Quantity (units/week)','q',qty],['Price ($/unit)','p',money],['Elasticity','e',elasticity],['TR ($/week)','tr',money],['MR ($/unit)','mr',money]].map(function (row) {
+      return { label: row[0], start: row[2](change.from[row[1]]), end: row[2](change.to[row[1]]) };
+    });
+  }
+
   function valuesCsv(curve, selectedQ) {
     var qs = sample(curve,101).map(function(r){return r.q;}).concat(stationaryQuantities(curve),[clamp(selectedQ,curve.q0,curve.q1)]);
     qs.sort(function(a,b){return a-b;});
@@ -448,6 +455,7 @@
     money: money,
     qty: qty,
     elasticity: elasticity,
+    endpointRows: endpointRows,
     round: round
   };
 });
