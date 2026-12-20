@@ -130,6 +130,17 @@ test('pinned reference is independent of edits and comparisons never extrapolate
   $('clear-curve').click();assert.equal($('comparison').hidden,true);assert.equal($('reference-legend').hidden,true);
 });
 
+test('buttons that hide or disable themselves hand keyboard focus to a neighbour', t=>{
+  const {w,$,preset}=boot(t);preset('exact-unit');
+  const press=id=>{$(id).focus();$(id).click();return w.document.activeElement;};
+  assert.equal(press('make-editable'),$('apply-preset'));assert.equal($('make-editable').hidden,true);
+  // Two edits (preset, conversion): focus stays while the button still works, then moves on.
+  assert.equal(press('undo'),$('undo'));assert.equal(press('undo'),$('redo'));assert.equal($('undo').disabled,true);
+  assert.equal(press('redo'),$('redo'));assert.equal(press('redo'),$('undo'));assert.equal($('redo').disabled,true);
+  $('pin-curve').click();
+  assert.equal(press('clear-curve'),$('pin-curve'));assert.equal($('clear-curve').hidden,true);
+});
+
 test('prediction is checked against full revenue change and invalidated by curve edits', t=>{
   const {$,change,preset}=boot(t);change($('sel-q-num'),'40');change($('prediction-step'),'40','input');
   change($('prediction-answer'),'decrease');$('check-prediction').click();

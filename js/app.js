@@ -563,14 +563,14 @@
     $('check-prediction').disabled=!usable;
   }
   function initWorkspace() {
-    $('undo').addEventListener('click',function(){if(!undoStack.length)return;redoStack.push(snapshot());restoreSnapshot(undoStack.pop());announce('Curve edit undone. '+describeCurve());});
-    $('redo').addEventListener('click',function(){if(!redoStack.length)return;undoStack.push(snapshot());restoreSnapshot(redoStack.pop());announce('Curve edit restored. '+describeCurve());});
+    $('undo').addEventListener('click',function(){if(!undoStack.length)return;redoStack.push(snapshot());restoreSnapshot(undoStack.pop());if($('undo').disabled)$('redo').focus();announce('Curve edit undone. '+describeCurve());});
+    $('redo').addEventListener('click',function(){if(!redoStack.length)return;undoStack.push(snapshot());restoreSnapshot(redoStack.pop());if($('redo').disabled)$('undo').focus();announce('Curve edit restored. '+describeCurve());});
     $('graph-layout').addEventListener('change',function(){state.layout=this.value;render();announce(state.layout==='panels'?'Aligned panels shown.':'Original overlay shown.');});
     $('show-area').addEventListener('change',function(){state.showArea=this.checked;render();});
-    $('make-editable').addEventListener('click',function(){setPoints(state.points,'Converted the exact reference to an editable spline approximation.');});
+    $('make-editable').addEventListener('click',function(){setPoints(state.points,'Converted the exact reference to an editable spline approximation.');$('apply-preset').focus();});
     $('select-peak').addEventListener('click',function(){pickQuantity(M.trMax(state.curve).q);});
     $('pin-curve').addEventListener('click',function(){state.reference=state.curve.kind==='constant-revenue'?M.constantRevenueCurve():M.buildCurve(state.points);render();announce('Current curve pinned for comparison.');});
-    $('clear-curve').addEventListener('click',function(){state.reference=null;render();announce('Pinned reference cleared.');});
+    $('clear-curve').addEventListener('click',function(){state.reference=null;render();$('pin-curve').focus();announce('Pinned reference cleared.');});
     ['tr','e'].forEach(function(k){$(k+'-graph').addEventListener('click',function(evt){var q=window.ElasticityPanels.quantityAt(this,evt,state.view.qMax);if(q!=null)pickQuantity(q);});});
     $('prediction-step').addEventListener('input',renderPrediction);
     $('prediction-answer').addEventListener('change',function(){
