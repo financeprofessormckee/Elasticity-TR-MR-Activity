@@ -3,8 +3,9 @@
 **[Click Here to Launch the Interactive Activity](https://financeprofessormckee.github.io/Elasticity-TR-MR-Activity/)**
 
 > **Status:** revised development version (November 2026), under review with David Friedman.
-> Not yet accessibility-audited for teaching release. Review notes for this revision are in
-> [REVIEW.md](REVIEW.md).
+> Audited against WCAG 2.2 AA in December 2026 ([ACCESSIBILITY.md](ACCESSIBILITY.md)).
+> It meets every Level A and AA criterion tested; screen readers were not tested.
+> Review notes for this revision are in [REVIEW.md](REVIEW.md).
 
 Connect the shape of demand to elasticity, total revenue, and marginal revenue. Students draw a demand curve with a straight-line or smoothed-curve tool, reshape it by dragging handles (or with the keyboard), and watch elasticity, total revenue, and marginal revenue respond live. This revision adds aligned linked graphs, an exact constant-revenue reference, reversible editing and comparison, a finite-change prediction prompt, CSV export, and shareable views.
 

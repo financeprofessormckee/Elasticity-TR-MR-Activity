@@ -1,9 +1,9 @@
 # Accessibility Conformance Report
 
 **Product:** Elasticity, TR, MR (Friedman Economic Games, Proposal 6), West Texas A&M University, Paul and Virginia Engler College of Business
-**Version:** Revised lab, commit `f84e1b2` (the published page matched this commit when tested)
+**Version:** Revised lab, commit `f84e1b2` (the published page matched this commit when tested); the 2.4.3 fix was made afterwards and rechecked on 2026-12-21
 **Report date:** 2026-12-19
-**Assessment:** The activity meets every WCAG 2.2 and WCAG 2.1 Level A and AA criterion tested except one, which it partially supports: **2.4.3 Focus Order (Level A)**. Four buttons hide or disable themselves when used (Undo, Redo, Clear reference and Make an editable approximation), and keyboard focus then falls to the page itself. The assessment covers the whole page, including both graph views and every optional panel. It does not cover the course platform or external hosting.
+**Assessment:** The activity meets every WCAG 2.2 and WCAG 2.1 Level A and AA criterion tested. The one problem found, **2.4.3 Focus Order (Level A)**, was fixed in PR #7: keyboard focus now moves to a neighbouring control when Undo, Redo, Clear reference or Make an editable approximation hides or disables itself. The assessment covers the whole page, including both graph views and every optional panel. It does not cover the course platform or external hosting.
 
 ## Methods and limits
 
@@ -40,7 +40,7 @@ Related criteria share a row when the evidence applies to all of them. Supports 
 | 2.2.1–2.2.2 | Timing and motion | A | Not Applicable | No time limits, animation or automatic updates. |
 | 2.3.1 | Flashes | A | Supports | No flashing content. |
 | 2.4.1–2.4.2 | Bypass and title | A | Supports | A skip link is the first focusable item and becomes visible on focus. The page title names the activity. |
-| 2.4.3 | Focus Order | A | Partially Supports | Tab order follows the visual order, and Add point, Remove point, Copy link (fallback field) and Select revenue maximum leave focus on a sensible control. But four buttons hide or disable themselves while focused, and focus falls to the page body: **Undo** when it undoes the last edit, **Redo** when it redoes the last undone edit, **Clear reference**, and **Make an editable approximation**. To reproduce: Tab to "Pin current curve", press Enter, Tab to "Clear reference", press Enter; `document.activeElement` is then `body` and no focus indicator is shown. In Chromium the next Tab continues from the right place (it reached "Why do the three views move together?"), but a screen-reader user loses their position. Moving focus to a neighbour (Pin current curve; Redo or Undo; the first point handle or Use preset) would resolve it. |
+| 2.4.3 | Focus Order | A | Supports | Tab order follows the visual order, and Add point, Remove point, Copy link (fallback field) and Select revenue maximum leave focus on a sensible control. Buttons that hide or disable themselves pass focus to a neighbour: Undo to Redo, Redo to Undo, Clear reference to Pin current curve, and Make an editable approximation to Use preset. Fixed in PR #7 (focus previously fell to the page body); `tests/ui-tests.cjs` checks it. |
 | 2.4.4 | Link Purpose | A | Supports | "Copy curve and view link" and the footer's "original program description" name their purpose. |
 | 2.4.5 | Multiple Ways | AA | Not Applicable | A single page. |
 | 2.4.6–2.4.7 | Headings, labels and focus | AA | Supports | Descriptive headings and labels. Every focusable element shows a 3-pixel maroon outline; a focused point handle shows a 3-pixel maroon square around it. |
@@ -71,7 +71,7 @@ Related criteria share a row when the evidence applies to all of them. Supports 
 
 ## ADA Title II
 
-The U.S. Department of Justice's April 2024 Title II rule adopts WCAG 2.1 Level AA as the technical standard for state and local government web content. This activity meets every criterion of that standard tested except 2.4.3 Focus Order, described above.
+The U.S. Department of Justice's April 2024 Title II rule adopts WCAG 2.1 Level AA as the technical standard for state and local government web content. This activity meets every criterion of that standard tested.
 
 ## Measured contrast
 
