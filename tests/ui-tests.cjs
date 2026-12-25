@@ -12,7 +12,7 @@ function boot(t, query = '') {
   });
   t.after(()=>dom.window.close());
   const w = dom.window;
-  for (const name of ['model','graph','linked-graphs','app']) w.eval(fs.readFileSync(path.join(root,'js',name+'.js'),'utf8'));
+  for (const name of ['model','change-view','graph','linked-graphs','app']) w.eval(fs.readFileSync(path.join(root,'js',name+'.js'),'utf8'));
   const $ = id=>w.document.getElementById(id);
   function change(input,value,type='change') { input.value=value;input.dispatchEvent(new w.Event(type,{bubbles:true})); }
   function preset(id) { change($('preset'),id);$('apply-preset').click(); }
@@ -198,4 +198,99 @@ test('Undo and Redo clear errors for invalid drafts when restoring valid points'
   $('redo').click();
   assert.equal(price.value,'9');assert.equal(price.getAttribute('aria-invalid'),null);
   assert.equal(price.getAttribute('aria-describedby'),null);assert.equal($('points-note').textContent,'');
+});
+
+const cellsOf = table=>[...table.tBodies[0].rows].map(row=>[...row.cells].map(cell=>cell.textContent.trim()));
+
+test('a checked prediction is explained by two effects, percentages and ever smaller moves', t=>{
+  const {$,change}=boot(t);
+  change($('sel-q-num'),'40');change($('prediction-step'),'20','input');
+  assert.equal($('prediction-why').hidden,true);assert.equal($('graph').querySelector('.strip'),null);
+  change($('prediction-answer'),'increase');$('check-prediction').click();
+  assert.equal($('prediction-why').hidden,false);
+  assert.equal($('why-heading').textContent,'Why revenue stays the same');
+  assert.deepEqual(cellsOf($('why-effects')),[
+    ['Price effect: 40 units sold either way','40 × −$2.00','−$80.00'],
+    ['Quantity effect: 20 more units','+20 × $4.00','+$80.00'],
+    ['Change in TR','','$0.00']]);
+  assert.match($('why-calc').textContent,/\+20 ÷ 50 = \+40\.0%.*−\$2\.00 ÷ \$5\.00 = −40\.0%.*40\.0% ÷ 40\.0% = 1\.00.*equal/);
+  const steps=cellsOf($('why-steps').querySelector('table'));
+  assert.deepEqual(steps.map(row=>row[1]),['1.00','1.22','1.44','1.49','1.50']);
+  assert.deepEqual(steps.map(row=>row[2]),['$0.00','$1.00','$1.80','$1.98','$2.00']);
+  assert.match($('why-mr').textContent,/\$6\.00 \+ 40 × \(−\$0\.100\) = \$2\.00/);
+  assert.match($('graph-desc').textContent,/price effect −\$80\.00, quantity effect \+\$80\.00/);
+  assert.match($('linked-desc').textContent,/elasticity over the move is 1\.00/);
+  for(const id of ['tr-graph','e-graph']) assert.ok($(id).querySelector('.move-line'),id);
+});
+
+test('the strips drawn on both graphs have the areas of the two effects', t=>{
+  const {w,$,change}=boot(t), M=w.ElasticityModel, curve=M.buildCurve(M.getPreset('linear').points);
+  const area=node=>node?Number(node.getAttribute('width'))*Number(node.getAttribute('height')):0;
+  $('show-why').click();
+  for(const [q,step] of [[40,20],[20,10],[70,10],[60,-20],[37.5,-30],[0,5],[95,5]]) {
+    change($('sel-q-num'),q);change($('prediction-step'),step,'input');
+    const x=M.explainChange(curve,q,q+step), effects=[x.priceEffect,x.quantityEffect];
+    const gained=effects.filter(v=>v>0).reduce((a,b)=>a+b,0), givenUp=-effects.filter(v=>v<0).reduce((a,b)=>a+b,0);
+    // SVG units per unit of quantity and per dollar: fixed axes on the demand graph, scaled to the move beside the text.
+    const scales={graph:3*14,'why-graph':300/(1.3*Math.max(q,q+step))*150/(1.3*Math.max(x.from.p,x.to.p))};
+    for(const [id,scale] of Object.entries(scales)) {
+      assert.ok(Math.abs(area($(id).querySelector('.strip--gain'))/scale-gained)<1e-6,id+' gained, '+q+' and '+step);
+      assert.ok(Math.abs(area($(id).querySelector('.strip--loss'))/scale-givenUp)<1e-6,id+' given up, '+q+' and '+step);
+    }
+  }
+});
+
+test('editing the answer, quantity, change or curve takes the explanation away', t=>{
+  const {w,$,change,preset}=boot(t);
+  const legend=()=>w.document.querySelectorAll('.change-legend:not([hidden])').length;
+  function check() {
+    change($('prediction-answer'),'increase');$('check-prediction').click();
+    assert.equal($('prediction-why').hidden,false);assert.ok($('graph').querySelector('.strip'));assert.equal(legend(),3);
+  }
+  function gone(edit) {
+    assert.equal($('prediction-why').hidden,true,edit);assert.equal($('graph').querySelector('.strip'),null,edit);
+    assert.equal($('tr-graph').querySelector('.move-line'),null,edit);assert.equal(legend(),0,edit);
+  }
+  check();change($('prediction-answer'),'decrease');gone('answer');
+  check();change($('sel-q-num'),'35');gone('quantity');
+  check();change($('prediction-step'),'8','input');gone('change');
+  check();preset('convex');gone('curve');
+  check();$('undo').click();gone('undo');
+});
+
+test('Always show why follows the quantity, change and curve without a prediction', t=>{
+  const {$,change,preset}=boot(t), heading=()=>$('why-heading').textContent;
+  $('show-why').click();change($('prediction-step'),'10','input');
+  change($('sel-q'),'20','input');assert.equal(heading(),'Why revenue increases');
+  assert.match($('why-calc').textContent,/= 3\.00.*Above 1.*same way as quantity: up/);
+  change($('sel-q'),'70','input');assert.equal(heading(),'Why revenue decreases');
+  assert.match($('why-calc').textContent,/= 0\.33.*Below 1.*same way as price: down/);
+  // The same stretch in the other direction: the effects change sign, the elasticity does not.
+  change($('sel-q-num'),'80');change($('prediction-step'),'-10','input');assert.equal(heading(),'Why revenue increases');
+  assert.deepEqual(cellsOf($('why-effects')).map(row=>row[2]),['+$70.00','−$20.00','+$50.00']);
+  assert.match($('why-calc').textContent,/= 0\.33.*same way as price: up/);
+  assert.equal($('prediction-result').hidden,true);
+  preset('exact-unit');assert.equal(heading(),'Why revenue stays the same');
+  change($('sel-q-num'),'20');assert.equal($('prediction-why').hidden,true,'no move is left at this end of the curve');
+  change($('prediction-step'),'10','input');assert.equal($('prediction-why').hidden,false);
+  $('show-why').click();assert.equal($('prediction-why').hidden,true);assert.equal($('graph').querySelector('.strip'),null);
+});
+
+test('links restore the quantity change and explanation; other links keep the defaults', t=>{
+  const first=boot(t);
+  first.change(first.$('sel-q-num'),'70');first.change(first.$('prediction-step'),'-12.5','input');first.$('show-why').click();
+  const second=boot(t,new URL(first.$('share-link').href).search);
+  assert.equal(second.$('prediction-step').value,'-12.5');assert.equal(second.$('show-why').checked,true);
+  assert.equal(second.$('why-heading').textContent,first.$('why-heading').textContent);
+  for(const query of ['?pts=0:10,100:0&q=40','?step=0','?step=abc','?step=400','?step=','?why=yes']) {
+    const {$}=boot(t,query);
+    assert.equal($('prediction-step').value,'5',query);assert.equal($('show-why').checked,false,query);assert.equal($('prediction-why').hidden,true,query);
+  }
+});
+
+test('Inspect the new quantity hides itself and hands keyboard focus to the next prediction', t=>{
+  const {w,$,change}=boot(t);change($('prediction-answer'),'increase');$('check-prediction').click();
+  $('inspect-prediction').focus();$('inspect-prediction').click();
+  assert.equal($('inspect-prediction').hidden,true);
+  assert.equal(w.document.activeElement,$('prediction-answer'));assert.equal($('prediction-answer').value,'');
 });

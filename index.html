@@ -34,6 +34,7 @@
         <li>With the <strong>Reshape</strong> tool, drag the square handles, or Tab to one and use the arrow keys. Clicking elsewhere on the graph picks a quantity.</li>
         <li>Turn on <strong>Elasticity</strong>, <strong>Total revenue</strong> and <strong>Marginal revenue</strong> to see them drawn from your curve. The aligned panels use the same quantity scale, each with its own units. The original overlay view is also available; its Right axis button switches between elasticity and TR.</li>
         <li>Choose a quantity and turn on <strong>Show tangent calculation</strong> to compute elasticity from the two tangent segments and compare it with the formula.</li>
+        <li>Under <strong>What happens to revenue?</strong>, predict the effect of a quantity change and check it. The explanation shows what the change gains and gives up, and works out elasticity from the percentage changes.</li>
       </ol>
     </details>
 
@@ -77,6 +78,9 @@
           <li><span class="swatch swatch--peak" aria-hidden="true"></span> TR peak</li>
           <li><span class="swatch swatch--handle" aria-hidden="true"></span> Point handle</li>
           <li id="reference-legend" hidden><span class="swatch swatch--reference" aria-hidden="true"></span> Pinned reference</li>
+          <li class="change-legend" hidden><span class="swatch swatch--gain" aria-hidden="true"></span> Revenue gained</li>
+          <li class="change-legend" hidden><span class="swatch swatch--loss" aria-hidden="true"></span> Revenue given up</li>
+          <li class="change-legend" hidden><span class="swatch swatch--move" aria-hidden="true"></span> This move, open dot at its end</li>
         </ul>
         <label class="choice"><input type="checkbox" id="show-area" checked> Show P × Q revenue rectangle</label>
         <p class="muted small" id="tool-help"></p>
@@ -119,8 +123,31 @@
           <p id="prediction-hint" class="small muted">A finite move may cross a revenue peak. Use both endpoints, not just the starting elasticity.</p>
           <div class="field"><label for="prediction-answer">Your prediction</label><select id="prediction-answer"><option value="">Choose…</option><option value="increase">Revenue increases</option><option value="decrease">Revenue decreases</option><option value="same">Revenue stays the same</option></select></div>
           <button class="btn" type="button" id="check-prediction">Check prediction</button>
+          <label class="choice"><input type="checkbox" id="show-why" aria-describedby="show-why-hint"> Always show why, here and on the demand graph</label>
+          <p id="show-why-hint" class="small muted">Skips the prediction. Move the quantity or reshape the curve and watch the gain and the loss trade places.</p>
           <div id="prediction-result" class="insight" role="status" hidden></div>
           <div id="prediction-endpoints" hidden></div>
+          <div id="prediction-why" hidden>
+            <h3 class="chart-heading" id="why-heading"></h3>
+            <svg id="why-graph" viewBox="0 0 416 202" role="img" aria-labelledby="why-heading" aria-describedby="why-desc"></svg>
+            <p id="why-desc" class="visually-hidden"></p>
+            <table class="comparison-table" id="why-effects">
+              <caption>Two effects on revenue</caption>
+              <thead><tr><th scope="col">Effect</th><th scope="col">Working</th><th scope="col">$/week</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <div id="why-calc" class="calc"></div>
+            <details id="why-steps">
+              <summary>What if the quantity change were smaller?</summary>
+              <table class="comparison-table">
+                <caption></caption>
+                <thead><tr><th scope="col">Quantity change</th><th scope="col">Elasticity over the move</th><th scope="col">Change in TR ÷ change in Q ($/unit)</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <p class="small" id="why-limit"></p>
+              <p class="small" id="why-mr"></p>
+            </details>
+          </div>
           <button class="btn btn--quiet btn--small" type="button" id="inspect-prediction" hidden>Inspect the new quantity</button>
         </section>
         <section class="panel" aria-labelledby="comparison-heading">
@@ -138,6 +165,8 @@
 
     <details class="howto">
       <summary>Why do the three views move together?</summary>
+      <p>Elasticity is the percentage change in quantity divided by the percentage change in price, without the minus sign. At a point, it is the limit of that ratio for very small changes.</p>
+      <p>A price cut gains revenue on the extra units sold and gives some up on the units already being sold. The gain is larger when quantity changes by the larger percentage (e &gt; 1), and the loss is larger when price does (e &lt; 1). At an interior revenue peak the two balance, so e = 1 and MR = 0.</p>
       <p>TR = P × Q. Along demand, MR = dTR/dQ = P + Q(dP/dQ). Where price, quantity, and slope are nonzero, this is also <strong>MR = P(1 − 1/e)</strong>.</p>
       <p>For a small price cut: elastic demand (e &gt; 1) raises revenue; inelastic demand (e &lt; 1) lowers it. At e = 1 revenue is locally stationary. That condition alone does not prove a maximum on an arbitrary curved demand.</p>
       <p>The shaded rectangle on the demand graph has area P × Q. Follow the same quantity down the other panels to read total revenue and elasticity on their own scales.</p>
@@ -177,6 +206,7 @@
   </footer>
 
   <script src="js/model.js"></script>
+  <script src="js/change-view.js"></script>
   <script src="js/graph.js"></script>
   <script src="js/linked-graphs.js"></script>
   <script src="js/app.js"></script>

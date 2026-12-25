@@ -204,6 +204,31 @@ footer p { margin: 0.4rem 0; }
 .comparison-table th:first-child { text-align: left; }
 .comparison-table caption { text-align: left; font-weight: 600; padding-block: 0.5rem; }
 #model-note { font-size: 0.9rem; }
+/* One finite move: revenue gained is solid, revenue given up is hatched, and both carry signed amounts. */
+.strip { stroke-width: 1; pointer-events: none; }
+.strip--gain { fill: var(--tr); fill-opacity: 0.35; stroke: var(--tr); }
+.strip--loss { stroke: var(--accent); }
+.hatch-line { stroke: var(--accent); stroke-width: 1.5; stroke-opacity: 0.6; }
+.strip-label { font-size: var(--tick-size, 11px); font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 0.35em; stroke-linejoin: round; pointer-events: none; }
+.move-guide { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
+.move-line { stroke: var(--ink); stroke-width: 2.25; pointer-events: none; }
+.move-end { fill: #fff; stroke: var(--ink); stroke-width: 2; pointer-events: none; }
+.swatch--gain, .swatch--loss { width: 18px; height: 12px; border: 1px solid var(--tr); background: rgba(29, 107, 53, 0.35); forced-color-adjust: none; }
+.swatch--loss { border-color: var(--accent); background: repeating-linear-gradient(45deg, #fff 0 2.5px, rgba(92, 0, 37, 0.6) 2.5px 4px); }
+.swatch--move { width: 18px; border-top: 2px solid var(--ink); }
+#check-prediction { margin-bottom: 0.4rem; }
+#show-why { flex: none; }
+#why-effects th { text-wrap: balance; }
+#why-steps { margin-bottom: 0.75rem; }
+#why-steps summary::before { content: ""; border-block: 5px solid transparent; border-left: 7px solid var(--accent); margin-right: 0.5rem; }
+#why-steps[open] summary::before { transform: rotate(90deg); }
+#why-graph { display: block; width: 100%; height: auto; }
+#why-graph .revenue-kept { fill: var(--tr); fill-opacity: 0.1; }
+#why-graph .series--demand { fill: none; stroke: var(--demand); stroke-width: 2.5; stroke-linejoin: round; }
+#why-graph .axis { fill: none; stroke: var(--ink); stroke-width: 1.3; }
+#why-graph .sel-mark { fill: var(--demand); stroke: #fff; stroke-width: 1.5; }
+#why-graph .tick { font-size: var(--tick-size, 11px); fill: var(--muted); }
+#why-graph .axis-title { font-size: var(--axis-size, 11.5px); fill: var(--ink); font-weight: 600; }
 @media (max-width: 1000px) { .panel--graph { position: static; } }
 @media (max-width: 900px) { .play { grid-template-columns: minmax(0, 1fr); } }
 @media print { .play { display: block; } .panel--graph { position: static; } #prediction-heading, #prediction-heading ~ * { display: none; } }

@@ -59,7 +59,16 @@
       plot.appendChild(el('line',{x1:x(pk.q),y1:T,x2:x(pk.q),y2:T+H,class:'peak-guide'}));
       plot.appendChild(el('circle',{cx:x(pk.q),cy:y(kind==='e'?pk.e:pk.tr),r:4,class:'peak-mark'}));
     }
-    var m=M.measures(options.curve,options.selectedQ);
+    var m=M.measures(options.curve,options.selectedQ), change=options.change;
+    if(change) {
+      // The whole move as one line. On TR its slope is ΔTR ÷ ΔQ, so it is drawn past both ends and becomes the
+      // tangent as the move shrinks. On elasticity its height is the elasticity over the move.
+      var a=change.from, b=change.to, reach=kind==='tr'?15*(b.q>a.q?1:-1):0;
+      plot.appendChild(el('line',{x1:x(b.q),y1:T,x2:x(b.q),y2:T+H,class:'move-guide'}));
+      if(kind==='tr') plot.appendChild(el('line',{x1:x(a.q-reach),y1:y(a.tr-change.averageMr*reach),x2:x(b.q+reach),y2:y(b.tr+change.averageMr*reach),class:'move-line'}));
+      else if(change.e<=top) plot.appendChild(el('line',{x1:x(a.q),y1:y(change.e),x2:x(b.q),y2:y(change.e),class:'move-line'}));
+      if(b[kind]<=top) plot.appendChild(el('circle',{cx:x(b.q),cy:y(b[kind]),r:4,class:'move-end'}));
+    }
     plot.appendChild(el('line',{x1:x(m.q),y1:T,x2:x(m.q),y2:T+H,class:'sel-guide'}));
     if(isFinite(m[kind]) && m[kind]<=top) plot.appendChild(el('circle',{cx:x(m.q),cy:y(m[kind]),r:4.5,class:'sel-mark'}));
   }

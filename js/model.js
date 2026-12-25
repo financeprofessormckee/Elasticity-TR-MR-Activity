@@ -379,6 +379,12 @@
   }
   function qty(v) { return isFinite(v) ? round(v, 1).toLocaleString('en-US', { maximumFractionDigits: 1 }) : '∞'; }
   function elasticity(e) { return Number.isNaN(e) ? 'Undefined' : isFinite(e) ? e.toFixed(2) : '∞ (undefined)'; }
+  // For changes: an explicit sign, and enough digits to check the working by hand.
+  function signedMoney(v, decimals) {
+    var d = decimals == null ? 2 : decimals;
+    return (v >= 0.5 * Math.pow(10, -d) ? '+' : '') + money(v, d);
+  }
+  function percent(v) { return (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v * 100).toPrecision(3) + '%'; }
 
   // An exact teaching reference, explicitly converted to a spline before editing.
   function constantRevenueCurve() {
@@ -409,6 +415,35 @@
     return [['Quantity (units/week)','q',qty],['Price ($/unit)','p',money],['Elasticity','e',elasticity],['TR ($/week)','tr',money],['MR ($/unit)','mr',money]].map(function (row) {
       return { label: row[0], start: row[2](change.from[row[1]]), end: row[2](change.to[row[1]]) };
     });
+  }
+
+  /* ---------- Why a finite change moves revenue ---------- */
+
+  // Split the change in P × Q into two strips. The price effect is the price change on the units sold
+  // either way; the quantity effect is the units sold at only one end of the move, at the lower price.
+  // They add up to the change in TR exactly, in both directions.
+  // Percentages use the average of the start and end values, so a move and its reverse have the same
+  // elasticity, and it is above 1 exactly when TR moves the same way as quantity:
+  // (e − 1) × |ΔP| × average Q = ΔTR for an increase in quantity.
+  // A move of zero length returns the point values that ever shorter moves approach.
+  function explainChange(curve, from, to) {
+    var r = revenueChange(curve, from, to), a = r.from, b = r.to;
+    r.dq = b.q - a.q;
+    r.dp = b.p - a.p;
+    r.priceEffect = Math.min(a.q, b.q) * r.dp;
+    r.quantityEffect = r.dq * Math.min(a.p, b.p);
+    r.averageQ = (a.q + b.q) / 2;
+    r.averageP = (a.p + b.p) / 2;
+    r.pctQ = r.dq === 0 ? 0 : r.dq / r.averageQ;
+    r.pctP = r.dp === 0 ? 0 : r.dp / r.averageP;
+    r.e = r.dq === 0 ? a.e : r.dp === 0 ? Infinity : -r.pctQ / r.pctP;
+    r.averageMr = r.dq === 0 ? a.mr : r.delta / r.dq;
+    return r;
+  }
+
+  // The same move at a half, a tenth and a hundredth of its size, then its limit at the starting quantity.
+  function shrinkingMoves(curve, from, to) {
+    return [1, 0.5, 0.1, 0.01, 0].map(function (f) { return explainChange(curve, from, from + (to - from) * f); });
   }
 
   function valuesCsv(curve, selectedQ) {
@@ -442,6 +477,8 @@
     constantRevenueCurve: constantRevenueCurve,
     mrRange: mrRange,
     revenueChange: revenueChange,
+    explainChange: explainChange,
+    shrinkingMoves: shrinkingMoves,
     valuesCsv: valuesCsv,
     tangent: tangent,
     sample: sample,
@@ -455,6 +492,8 @@
     money: money,
     qty: qty,
     elasticity: elasticity,
+    signedMoney: signedMoney,
+    percent: percent,
     endpointRows: endpointRows,
     round: round
   };
