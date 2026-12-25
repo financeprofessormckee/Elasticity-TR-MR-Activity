@@ -58,7 +58,21 @@ const server=http.createServer((req,res)=>{
       }
       await page.locator('#prediction-answer').selectOption('decrease');await page.locator('#check-prediction').click();
       ok(/Your prediction matches.*\$240\.00.*\$160\.00/.test(await text('#prediction-result')),label+': finite move across peak uses both revenues');
+      ok(await text('#why-heading')==='Why revenue decreases'&&await page.locator('#why-graph').isVisible(),label+': checked prediction is explained');
+      ok(/40 × −\$4\.00−\$160\.00.*\+40 × \$2\.00\+\$80\.00.*−\$80\.00/.test(await text('#why-effects tbody')),label+': price and quantity effects add up');
+      ok(/66\.7% ÷ 100% = 0\.67/.test(await text('#why-calc')),label+': elasticity from percentage changes');
+      ok(await page.locator('#graph .strip').count()===2&&await page.locator('#why-graph .strip').count()===2,label+': strips on both graphs');
+      await page.locator('#why-steps summary').focus();await page.keyboard.press('Enter');
+      ok(await page.locator('#why-steps table').isVisible()&&/Limit.*1\.50\$2\.00$/.test(await text('#why-steps tbody')),label+': smaller moves open from the keyboard');
       await page.locator('#inspect-prediction').click();ok(await value('#sel-q-num')==='80',label+': rechecked prediction can inspect destination');
+      ok(await page.evaluate(()=>document.activeElement.id)==='prediction-answer',label+': inspecting passes focus to the next prediction');
+      ok(!await page.locator('#prediction-why').isVisible()&&await page.locator('#graph .strip').count()===0,label+': explanation leaves with its prediction');
+      await edit('#prediction-step',10);await page.locator('#show-why').focus();await page.keyboard.press('Space');
+      await page.locator('#sel-q').focus();await page.keyboard.press('Home');
+      ok(await text('#why-heading')==='Why revenue increases'&&await page.locator('#graph .strip').count()===1,label+': no price effect before the first unit');
+      await page.keyboard.press('End');ok(!await page.locator('#prediction-why').isVisible(),label+': no move past the end of the curve');
+      await page.keyboard.press('PageDown');ok(await text('#why-heading')==='Why revenue decreases',label+': explanation follows the slider');
+      await page.locator('#show-why').uncheck();ok(await page.locator('#graph .strip').count()===0,label+': explanation can be turned off');
 
       await edit(firstPrice,9);await edit(firstPrice,-1);
       ok(await page.locator(firstPrice).getAttribute('aria-invalid')==='true',label+': invalid point associated');
@@ -129,19 +143,21 @@ const server=http.createServer((req,res)=>{
       await preset('convex');await edit('#sel-q-num',100);await page.locator('#show-tangent').check();
       ok(/undefined.*0 ÷ 0/.test(await text('#calc')),label+': zero-price tangent explained');
       await preset('exact-unit');await edit('#sel-q-num',73.25);await page.locator('#graph-layout').selectOption('overlay');
-      await page.locator('#right-axis').click();await page.locator('#show-area').uncheck();
+      await page.locator('#right-axis').click();await page.locator('#show-area').uncheck();await edit('#prediction-step',-12.5);
       const shared=await page.locator('#share-link').getAttribute('href');await page.goto(shared);
       ok(await value('#sel-q-num')==='73.25'&&/Exact reference/.test(await text('#model-note')),label+': share restores exact model and Q');
       ok(await value('#graph-layout')==='overlay'&&await page.locator('#show-tangent').isChecked()&&!await page.locator('#show-area').isChecked(),label+': share restores view flags');
+      ok(await value('#prediction-step')==='-12.5'&&!await page.locator('#show-why').isChecked(),label+': share restores the quantity change');
       const downloadPromise=page.waitForEvent('download');await page.locator('#download-csv').click();const download=await downloadPromise;
       const csvFile=path.join(qa,label+'-values.csv');await download.saveAs(csvFile);
       const rows=fs.readFileSync(csvFile,'utf8').trim().split(/\r?\n/);
       ok(rows.some(row=>row.startsWith('73.25,')),label+': CSV includes selected quantity');
       ok(rows.slice(1).every(row=>{const v=row.split(',');return v[2]==='1'&&v[3]==='200'&&v[4]==='0';}),label+': downloaded exact CSV identities');
       await page.locator('#graph-layout').selectOption('panels');await page.locator('#show-tangent').uncheck();await preset('linear');
+      await page.locator('#show-why').check();await page.locator('#why-steps summary').click();
       for(const width of [1280,640,375,320]){
         await page.setViewportSize({width,height:900});
-        ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': reflow '+width);
+        ok(await page.locator('#why-steps table').isVisible()&&await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': reflow with the explanation open '+width);
       }
       await page.locator('.handle').first().focus();await page.keyboard.press('Enter');
       await page.screenshot({path:path.join(qa,label+'-mobile.png'),fullPage:true});

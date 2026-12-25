@@ -19,6 +19,7 @@
     tool: 'reshape',
     selectedQ: 50,
     showTangent: false,
+    showWhy: false,
     lineFirst: null,
     sketch: null,
     view: null
@@ -54,7 +55,7 @@
   function render() {
     var c = state.curve, tan = state.showTangent ? M.tangent(c, state.selectedQ) : null;
     state.view = gestureView || M.viewFor(c, { showMR: state.show.mr, tangentAt: state.showTangent ? state.selectedQ : null });
-    var peak = M.trMax(c);
+    var peak = M.trMax(c), change = renderPrediction();
     Graph.render(svg, {
       curve: c,
       view: state.view,
@@ -66,6 +67,7 @@
       selectedQ: state.selectedQ,
       tangent: tan,
       peak: peak,
+      change: change,
       lineFirst: state.lineFirst,
       sketch: state.sketch && state.sketch.path,
       handlesOn: state.tool === 'reshape' && !state.sketch && c.kind !== 'constant-revenue'
@@ -74,8 +76,9 @@
     renderReadout(peak, tan);
     renderValues();
     renderPrompts();
-    renderDesc(peak, tan);
-    renderWorkspace(peak);
+    renderDesc(peak, tan, change);
+    renderWorkspace(peak, change);
+    renderWhy(change);
     renderShare();
   }
 
@@ -175,7 +178,7 @@
     });
   }
 
-  function renderDesc(peak, tan) {
+  function renderDesc(peak, tan, change) {
     var parts = [describeCurve()];
     var shown = [];
     if (state.show.e) shown.push('elasticity');
@@ -189,6 +192,7 @@
     if (peak.flat) parts.push('Total revenue is constant throughout the range; there is no unique peak.');
     else if (peak.interior) parts.push('A marker shows the total revenue peak at quantity ' + M.qty(peak.q) + '.');
     if (tan && isFinite(tan.qInt) && tan.q > 0) parts.push('The tangent at the selected point runs from ' + M.money(tan.pInt) + ' on the price axis to quantity ' + M.qty(tan.qInt) + ' on the quantity axis.');
+    if (change) parts.push(window.ElasticityChange.describe(change));
     parts.push('Values appear in the readout and the tables below.');
     $('graph-desc').textContent = parts.join(' ');
   }
@@ -203,6 +207,8 @@
     url.searchParams.set('axis', state.rightAxis);
     url.searchParams.set('tangent', state.showTangent ? '1' : '0');
     url.searchParams.set('area', state.showArea ? '1' : '0');
+    if (isStep($('prediction-step').value)) url.searchParams.set('step', Number($('prediction-step').value)); else url.searchParams.delete('step');
+    url.searchParams.set('why', state.showWhy ? '1' : '0');
     return url.href;
   }
   function renderShare() {
@@ -398,8 +404,8 @@
   function pickQuantity(q) {
     state.selectedQ = Math.min(state.curve.q1, Math.max(state.curve.q0, q));
     render();
-    var m = M.measures(state.curve, state.selectedQ);
-    announce('Quantity ' + M.qty(m.q) + ': price ' + M.money(m.p) + ', elasticity ' + M.elasticity(m.e) + ', total revenue ' + M.money(m.tr) + ', marginal revenue ' + M.money(m.mr) + '.');
+    var m = M.measures(state.curve, state.selectedQ), change = explainedChange();
+    announce('Quantity ' + M.qty(m.q) + ': price ' + M.money(m.p) + ', elasticity ' + M.elasticity(m.e) + ', total revenue ' + M.money(m.tr) + ', marginal revenue ' + M.money(m.mr) + '.' + (change ? ' ' + window.ElasticityChange.describe(change) : ''));
   }
 
   function lineClick(pt) {
@@ -490,7 +496,7 @@
   function revenueScale() {
     return Math.max(M.trScaleTop(state.curve), state.reference ? M.trScaleTop(state.reference) : 0);
   }
-  function renderWorkspace(peak) {
+  function renderWorkspace(peak, change) {
     $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
     $('linked-panels').hidden = state.layout !== 'panels';
     var exact = state.curve.kind === 'constant-revenue';
@@ -501,7 +507,7 @@
     ['tr','e'].forEach(function(k){
       $(k+'-panel').hidden = !state.show[k];
       if (state.layout==='panels' && state.show[k]) window.ElasticityPanels.render($(k+'-graph'),{
-        kind:k,curve:state.curve,reference:state.reference,qMax:state.view.qMax,trTop:revenueScale(),selectedQ:state.selectedQ,peak:peak
+        kind:k,curve:state.curve,reference:state.reference,qMax:state.view.qMax,trTop:revenueScale(),selectedQ:state.selectedQ,peak:peak,change:change
       });
     });
     var m=M.measures(state.curve,state.selectedQ), interpretation;
@@ -510,9 +516,8 @@
     else if (Math.abs(m.mr)<1e-8) interpretation='MR = 0 and e = 1 here. Revenue is locally stationary; check neighboring quantities to tell a maximum from a minimum.';
     else interpretation=m.mr>0 ? 'Elastic demand (e > 1): a small quantity increase and price cut raises revenue. MR is positive.' : 'Inelastic demand (e < 1): a small quantity increase and price cut lowers revenue. MR is negative.';
     $('interpretation').textContent=interpretation;
-    $('linked-desc').textContent='All panels use the same quantity axis. At Q = '+M.qty(m.q)+', TR = '+M.money(m.tr)+' per week, e = '+M.elasticity(m.e)+', and MR = '+M.money(m.mr)+' per unit. '+(peak.flat?'Revenue is constant throughout.':$('peak-note').textContent)+' Elasticity above 5 is clipped. Exact values are in the tables.';
+    $('linked-desc').textContent='All panels use the same quantity axis. At Q = '+M.qty(m.q)+', TR = '+M.money(m.tr)+' per week, e = '+M.elasticity(m.e)+', and MR = '+M.money(m.mr)+' per unit. '+(peak.flat?'Revenue is constant throughout.':$('peak-note').textContent)+(change?' A line joins the two ends of the move: TR goes from '+M.money(change.from.tr)+' to '+M.money(change.to.tr)+', and elasticity over the move is '+M.elasticity(change.e)+'.':'')+' Elasticity above 5 is clipped. Exact values are in the tables.';
     renderComparison();
-    renderPrediction();
   }
   function renderComparison() {
     var box=$('comparison');box.hidden=!state.reference;$('clear-curve').hidden=!state.reference;
@@ -550,8 +555,10 @@
     var note=document.createElement('p');note.className='small';note.textContent='Compare MR at the two ends. How can MR differ, or change sign, when TR is the same or moves the other way?';box.appendChild(note);
     box.hidden=false;
   }
+  function isStep(text) { return text!=='' && isFinite(Number(text)) && Number(text)!==0 && Math.abs(Number(text))<=100; }
+  // Keeps the question in step with the curve, quantity and change. Returns the move to explain, if any.
   function renderPrediction() {
-    var delta=Number($('prediction-step').value), valid=$('prediction-step').value!=='' && isFinite(delta) && delta!==0 && Math.abs(delta)<=100;
+    var delta=Number($('prediction-step').value), valid=isStep($('prediction-step').value);
     var target=valid?Math.min(state.curve.q1,Math.max(state.curve.q0,state.selectedQ+delta)):state.selectedQ;
     var key=M.encodePoints(state.points)+'|'+(state.curve.kind||'spline')+'|'+state.selectedQ+'|'+target+'|'+valid;
     if (!challenge || challenge.key!==key) {
@@ -561,6 +568,16 @@
     var usable=valid && Math.abs(target-state.selectedQ)>1e-10;
     $('prediction-question').textContent=usable ? 'Move along this demand curve from Q = '+M.qty(state.selectedQ)+' to Q = '+M.qty(target)+' units/week. What happens to total revenue?' : 'Enter a nonzero quantity change within the drawn range (−100 to 100). At the right endpoint, try a negative change.';
     $('check-prediction').disabled=!usable;
+    challenge.usable=usable;
+    return explainedChange();
+  }
+  function explainedChange() {
+    return challenge && challenge.usable && (challenge.checked || state.showWhy) ? M.explainChange(state.curve,challenge.from,challenge.to) : null;
+  }
+  function renderWhy(change) {
+    $('prediction-why').hidden = !change;
+    document.querySelectorAll('.change-legend').forEach(function (item) { item.hidden = !change; });
+    if (change) window.ElasticityChange.explain(state.curve, change);
   }
   function initWorkspace() {
     $('undo').addEventListener('click',function(){if(!undoStack.length)return;redoStack.push(snapshot());restoreSnapshot(undoStack.pop());if($('undo').disabled)$('redo').focus();announce('Curve edit undone. '+describeCurve());});
@@ -572,12 +589,18 @@
     $('pin-curve').addEventListener('click',function(){state.reference=state.curve.kind==='constant-revenue'?M.constantRevenueCurve():M.buildCurve(state.points);render();announce('Current curve pinned for comparison.');});
     $('clear-curve').addEventListener('click',function(){state.reference=null;render();$('pin-curve').focus();announce('Pinned reference cleared.');});
     ['tr','e'].forEach(function(k){$(k+'-graph').addEventListener('click',function(evt){var q=window.ElasticityPanels.quantityAt(this,evt,state.view.qMax);if(q!=null)pickQuantity(q);});});
-    $('prediction-step').addEventListener('input',renderPrediction);
+    $('prediction-step').addEventListener('input',function(){render();});
+    $('show-why').addEventListener('change',function(){
+      state.showWhy=this.checked;render();
+      var change=explainedChange();
+      announce(state.showWhy?'Explanation shown for every move. '+(change?window.ElasticityChange.describe(change):''):'Explanation shown only after a checked prediction.');
+    });
     $('prediction-answer').addEventListener('change',function(){
       if (challenge) challenge.checked=false;
       $('prediction-result').hidden=true;
       $('prediction-endpoints').hidden=true;
       $('inspect-prediction').hidden=true;
+      render();
     });
     $('check-prediction').addEventListener('click',function(){
       var answer=$('prediction-answer').value, box=$('prediction-result');box.hidden=false;
@@ -587,8 +610,9 @@
       box.textContent=(answer===result.direction?'Your prediction matches. ':'Check the two revenues. ')+'TR changes from '+M.money(result.from.tr)+' to '+M.money(result.to.tr)+' per week: '+M.money(result.delta)+'/week. '+(result.direction==='same'?'Revenue is unchanged.':result.direction==='increase'?'Revenue increases.':'Revenue decreases.')+' Starting MR describes a small local change; this comparison uses the full move between the two quantities.';
       renderEndpoints(result);
       $('inspect-prediction').hidden=false;
+      render();
     });
-    $('inspect-prediction').addEventListener('click',function(){if(challenge && challenge.checked)pickQuantity(challenge.to);});
+    $('inspect-prediction').addEventListener('click',function(){if(challenge && challenge.checked){pickQuantity(challenge.to);$('prediction-answer').focus();}});
     $('download-csv').addEventListener('click',function(){
       var blob=new Blob([M.valuesCsv(state.curve,state.selectedQ)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
       link.href=url;link.download='elasticity-revenue-values.csv';document.body.appendChild(link);link.click();link.remove();
@@ -616,7 +640,9 @@
     if (params && params.get('axis') === 'tr') state.rightAxis='tr';
     state.showTangent=!!(params && params.get('tangent')==='1');
     state.showArea=!(params && params.get('area')==='0');
-    $('show-tangent').checked=state.showTangent; $('show-area').checked=state.showArea; $('graph-layout').value=state.layout;
+    state.showWhy=!!(params && params.get('why')==='1');
+    if (params && isStep((params.get('step') || '').trim())) $('prediction-step').value=Number(params.get('step'));
+    $('show-tangent').checked=state.showTangent; $('show-area').checked=state.showArea; $('graph-layout').value=state.layout; $('show-why').checked=state.showWhy;
 
     document.querySelectorAll('input[name="tool"]').forEach(function (r) {
       r.addEventListener('change', function () { if (r.checked) setTool(r.value); });

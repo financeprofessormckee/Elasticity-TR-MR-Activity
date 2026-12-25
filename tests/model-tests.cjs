@@ -205,5 +205,69 @@ M.PRESETS.forEach(p => ok(!M.validatePoints(p.points), 'preset ' + p.id + ' is v
   ok(t['TR ($/week)'].start === '$200.00' && t['TR ($/week)'].end === '$200.00', 'exact reference: TR = $200.00 at both ends');
 }
 
+// 9. Why a finite change moves revenue: price effect, quantity effect, midpoint elasticity and their limits.
+{
+  const lin = M.buildCurve(M.getPreset('linear').points);
+  // From, to, price effect, quantity effect, elasticity over the move, ΔTR ÷ ΔQ: worked by hand from P = 10 − 0.1Q.
+  [[20, 30, -20, 70, 3, 5], [40, 60, -80, 80, 1, 0], [70, 80, -70, 20, 1 / 3, -5], [40, 80, -160, 80, 2 / 3, -2],
+   [0, 10, 0, 90, 19, 9], [90, 100, -90, 0, 1 / 19, -9]].forEach(([from, to, price, quantity, e, averageMr]) => {
+    const there = M.explainChange(lin, from, to), back = M.explainChange(lin, to, from), move = `linear ${from} → ${to}`;
+    close(there.priceEffect, price, 1e-9, move + ' price effect');
+    close(there.quantityEffect, quantity, 1e-9, move + ' quantity effect');
+    close(there.e, e, 1e-9, move + ' elasticity over the move');
+    close(there.averageMr, averageMr, 1e-9, move + ' ΔTR ÷ ΔQ');
+    close(back.priceEffect, -price, 1e-9, move + ' reversed: price effect changes sign');
+    close(back.quantityEffect, -quantity, 1e-9, move + ' reversed: quantity effect changes sign');
+    close(back.e, e, 1e-9, move + ' reversed: same elasticity');
+    close(back.averageMr, averageMr, 1e-9, move + ' reversed: same ΔTR ÷ ΔQ');
+  });
+  const ten = M.explainChange(lin, 20, 30);
+  close(ten.pctQ, 10 / 25, 1e-12, '20 → 30 is +40% of the average quantity');
+  close(ten.pctP, -1 / 7.5, 1e-12, '$8 → $7 is −13.3% of the average price');
+
+  // Ever smaller moves from Q = 40 head for the point values e = 1.5 and MR = $2.
+  const steps = M.shrinkingMoves(lin, 40, 60), limit = steps[steps.length - 1];
+  ok(steps.map(m => M.round(m.dq, 9)).join() === '20,10,2,0.2,0', 'a move, its half, tenth and hundredth, then the limit');
+  ok(steps.map(m => M.elasticity(m.e)).join() === '1.00,1.22,1.44,1.49,1.50', 'elasticity over the move rises to 1.50');
+  ok(steps.map(m => M.money(m.averageMr)).join() === '$0.00,$1.00,$1.80,$1.98,$2.00', 'ΔTR ÷ ΔQ rises to MR = $2.00');
+  ok(limit.e === M.measures(lin, 40).e && limit.averageMr === M.measures(lin, 40).mr, 'the limit is exactly the readout at Q = 40');
+  ok(limit.priceEffect === 0 && limit.quantityEffect === 0 && limit.delta === 0, 'a move of zero length changes nothing');
+
+  // Unit elasticity: the two effects cancel for every move, large or small.
+  const exact = M.constantRevenueCurve();
+  [[20, 100], [73.25, 40], [50, 50.5]].forEach(([from, to]) => {
+    const x = M.explainChange(exact, from, to);
+    ok(x.direction === 'same' && Math.abs(x.priceEffect) > 1, `exact reference ${from} → ${to}: revenue is unchanged although both effects are real`);
+    close(x.priceEffect + x.quantityEffect, 0, 1e-9, `exact reference ${from} → ${to}: effects cancel`);
+    close(x.e, 1, 1e-9, `exact reference ${from} → ${to}: elasticity over the move is 1`);
+  });
+
+  const r = rng(20261224);
+  let above = 0, below = 0, limits = 0;
+  for (let n = 0; n < 5000; n++) {
+    const c = M.buildCurve(randomPoints(r)), span = c.q1 - c.q0, from = c.q0 + span * r(), to = c.q0 + span * r();
+    if (Math.abs(to - from) < 1e-3) continue;
+    const x = M.explainChange(c, from, to), forward = Math.sign(x.dq), back = M.explainChange(c, to, from);
+    close(x.priceEffect + x.quantityEffect, M.measures(c, to).tr - M.measures(c, from).tr, 1e-9, `curve ${n}: the effects add up to the change in TR`);
+    ok(x.priceEffect * forward <= 0 && x.quantityEffect * forward >= 0, `curve ${n}: more quantity gains on the units added and loses on the rest`);
+    // The revenue test for a move of any size: e > 1 exactly when TR moves the same way as quantity.
+    close((x.e - 1) * Math.abs(x.dp) * x.averageQ, x.delta * forward, 1e-8, `curve ${n}: elasticity over the move settles the direction of TR`);
+    if (Math.abs(x.delta) > 1e-6) { ok(x.e > 1 === x.delta * forward > 0, `curve ${n}: e over the move and ΔTR agree`); if (x.e > 1) above++; else below++; }
+    close(back.e, x.e, 1e-9 * Math.max(1, x.e), `curve ${n}: the reverse move has the same elasticity`);
+    const at = M.measures(c, from);
+    if (at.q > 0.5 && at.p > 0.05 && at.slope < -1e-3) {
+      limits++;
+      const tiny = M.explainChange(c, from, from + (to - from) * 1e-6 / Math.abs(to - from));
+      close(tiny.e, at.e, 2e-3 * Math.max(1, at.e), `curve ${n}: a tiny move has the point elasticity at ${from.toFixed(3)}`);
+      close(tiny.averageMr, at.mr, 2e-3 * Math.max(1, Math.abs(at.mr)), `curve ${n}: a tiny move has ΔTR ÷ ΔQ = MR at ${from.toFixed(3)}`);
+    }
+  }
+  ok(above > 1000 && below > 1000 && limits > 2500, 'random moves cover both verdicts and the limit');
+  console.log(`Random moves: ${above} with elasticity above 1, ${below} below, ${limits} checked against the point values`);
+
+  ok(M.signedMoney(80) === '+$80.00' && M.signedMoney(-80) === '−$80.00' && M.signedMoney(0.001) === '$0.00' && M.signedMoney(-0.4567, 3) === '−$0.457', 'signed money formatting');
+  ok(M.percent(0.4) === '+40.0%' && M.percent(-0.074074) === '−7.41%' && M.percent(2) === '+200%', 'percentage formatting');
+}
+
 console.log(checks.toLocaleString('en-US') + ' checks, ' + failures + ' failures');
 process.exit(failures ? 1 : 0);

@@ -46,6 +46,7 @@
 
   /* view = { curve, view (from M.viewFor), show {e, tr, mr}, rightAxis 'e'|'tr'|null, trTop,
               selectedQ, tangent (from M.tangent) | null, peak (from M.trMax) | null,
+              change (from M.explainChange) | null,
               lineFirst {q,p} | null, sketch [{q,p}] | null, handlesOn (bool) } */
   function render(svg, view) {
     var v = view.view, map = mapper(v), c = view.curve;
@@ -110,6 +111,10 @@
         var area = M.measures(c, view.selectedQ);
         plot.appendChild(el('rect', {x: map.x(0), y: map.y(area.p), width: map.x(area.q)-map.x(0), height: map.y(0)-map.y(area.p), 'class': 'revenue-area'}));
       }
+      if (view.change) {
+        root.ElasticityChange.strips(plot, map, view.change, svg.id);
+        plot.appendChild(el('line', { x1: map.x(view.change.to.q), y1: TOP, x2: map.x(view.change.to.q), y2: TOP + H, 'class': 'move-guide' }));
+      }
       if (view.reference) plot.appendChild(el('path', {d: pathFor(function(q){return M.priceAt(view.reference,q);}, view.reference.q0, view.reference.q1,map,lo,hi,view.reference), 'class':'reference-series'}));
       if (view.show.tr) {
         var ktr = v.pMax / view.trTop;
@@ -148,6 +153,11 @@
     }
     if (c && view.selectedQ != null) {
       plot.appendChild(el('circle', { cx: map.x(view.selectedQ), cy: map.y(M.priceAt(c, view.selectedQ)), r: 5, 'class': 'sel-mark' }));
+    }
+
+    if (c && view.change) {
+      plot.appendChild(el('circle', { cx: map.x(view.change.to.q), cy: map.y(view.change.to.p), r: 4.5, 'class': 'move-end' }));
+      root.ElasticityChange.labels(marks, map, view.change, c, 11 * scale, LEFT + W);
     }
 
     // Tool feedback.

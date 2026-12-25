@@ -20,6 +20,7 @@ This activity is a browser adaptation of Proposal 6 in David Friedman's
 * **Definitions:** elasticity e = −(dQ/dP)·(P/Q); TR = P·Q; MR = dTR/dQ.
 * **Central relationship:** where total revenue peaks, elasticity is one and marginal revenue is zero.
 * **Calc tool:** elasticity at any point shown as the ratio of the two tangent segments (Friedman's textbook geometry), with the view rescaling so the tangent fits.
+* **Why revenue changes:** checking a prediction splits the change into a price effect and a quantity effect, shaded on the demand graph. It works out elasticity as percentage change in quantity ÷ percentage change in price (midpoint method), and shows that ratio settling on the point elasticity as the move shrinks. Tick *Always show why* to keep it on while moving along or reshaping the curve.
 
 The full model, its adaptations from Friedman's description, and acceptance cases are in
 [SPECIFICATION.md](SPECIFICATION.md). The recorded source brief is in [DESIGN.md](DESIGN.md).
